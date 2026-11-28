@@ -7,7 +7,7 @@ From the request, derive in one line and show the human:
 - **control** — the current behaviour's value (usually `control`)
 - **variant(s)** — short `kebab-case` values for the new behaviour
 
-Then, with the Flagsmith MCP tools (project `flag-janitor-demo`; find its id with one `list_projects_in_organization` call if you don't have it):
+Then, with the Flagsmith MCP tools (project id is at the top of this skill):
 1. `create_feature` — name, `initial_value` = control, `description` = the request in one sentence.
 2. `create_feature_multivariate_option` once per variant — string value, default percentage allocation **0**.
 
@@ -20,6 +20,4 @@ In the code that owns the behaviour (the demo is `demo-app/server.js`):
 - Branch with an explicit `if (x === '<variant>') { new } else { current }`. **Leave the current behaviour untouched in the `else`** — cleanup later deletes whichever branch loses, so keep both branches self-contained.
 - Wire the success metric: `track(uid, '<event>', '<flag>')` on the action that measures it (reuse an existing event route if one fits).
 
-Verify in one call: the app still serves control (`curl -s localhost:3000/`), because the flag is at 0%. Commit: `Add <flag> behind flag (0% rollout)`.
-
-Next: `lifecycle/rollout.md`.
+Make all edits to a file in one Edit/Write. `make demo` runs with `node --watch`, so the app on :3000 reloads itself — never start another server. Verify in one call that it still serves control (`curl -s localhost:3000/`), because the flag is at 0%. Then one call: `git add -A && git commit -m "Add <flag> behind flag (0% rollout)"`.

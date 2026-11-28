@@ -15,11 +15,13 @@ up:
 
 ## demo: serve the demo app on :3000 (needs `make up` first)
 demo:
-	@set -a && . ./.env && set +a && node demo-app/server.js
+	@set -a && . ./.env && set +a && node --watch demo-app/server.js
 
-## agent: launch Claude Code with .env loaded so .mcp.json can resolve the API key
+## agent: launch Claude Code with .env loaded so .mcp.json can resolve the API key.
+## Project settings only: your personal CLAUDE.md/plugins don't leak in (reproducible, ~35% fewer tokens per turn).
+MODEL ?= opus
 agent:
-	@set -a && . ./.env && set +a && claude
+	@set -a && . ./.env && set +a && claude --setting-sources project,local --model $(MODEL)
 
 ## clean: stop everything and DELETE the Flagsmith database volume
 clean:

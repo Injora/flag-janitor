@@ -1,21 +1,14 @@
 ---
 name: flag-janitor
 description: Feature-flag lifecycle on this repo's self-hosted Flagsmith — turn a feature request into a multivariate flag, implement it behind the flag, roll it out 10→50→100% with human approval at every gate, detect stale flags, and open a cleanup PR that deletes the flag and the losing code. Use when asked to ship or A/B test a feature behind a flag, roll a flag out, or clean up stale flags.
+allowed-tools: Bash(cat agent/lifecycle/create.md) Bash(cat agent/lifecycle/rollout.md) Bash(flagsmith api api/v1/projects/ --jq '.[0].id')
 ---
 
 # flag-janitor
 
-Flagsmith runs locally (`make up`). Project `flag-janitor-demo`, environment `Development`. Keys are in `.env`, already exported if launched via `make agent`.
+Flagsmith runs locally (`make up`). Project `flag-janitor-demo` (id !`flagsmith api api/v1/projects/ --jq '.[0].id'`), environment `Development`. Keys are in `.env`, already exported if launched via `make agent`.
 
-## Phases — read a file only when you reach its phase
-
-| # | Phase | File |
-|---|-------|------|
-| 1 | Create the flag from the request | `lifecycle/create.md` |
-| 2 | Implement behind the flag + wire the metric | `lifecycle/create.md` |
-| 3 | Roll out 10 → 50 → 100%, human gate at each step | `lifecycle/rollout.md` |
-| 4 | Detect stale flags | `lifecycle/detect.md` |
-| 5 | Clean up: PR deleting flag + dead branch | `lifecycle/cleanup.md` |
+Phases: 1 create → 2 implement → 3 roll out → 4 detect stale → 5 clean up. Phases 1–3 are below; 4–5 live in `lifecycle/detect.md` and `lifecycle/cleanup.md`.
 
 ## Which surface for what
 
@@ -26,4 +19,10 @@ Flagsmith runs locally (`make up`). Project `flag-janitor-demo`, environment `De
 
 - **Never move a rollout gate without the human's explicit approval of that specific step in chat.** Silence, questions, or "looks good" about something else are not approval.
 - A failing script is a stop: show its output verbatim, don't retry or work around it.
-- Be economical: everything you need is in these files — don't explore the Flagsmith API, list projects, or re-read files you just wrote. One tool call per step where possible.
+- Be economical: everything you need is here — don't explore the Flagsmith API, list projects, or re-read files you just wrote. One tool call per step where possible.
+
+---
+!`cat agent/lifecycle/create.md`
+
+---
+!`cat agent/lifecycle/rollout.md`
