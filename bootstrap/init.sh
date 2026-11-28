@@ -8,6 +8,15 @@ cd "$(dirname "$0")/.."
 set -a; . ./.env; set +a
 API="${FLAGSMITH_API_URL:-http://localhost:8000}"
 
+set_env() { # set_env NAME VALUE — replace the NAME= line in .env
+  sed -i.bak "s#^$1=.*#$1=$2#" .env && rm -f .env.bak
+}
+
+if [ -z "${ADMIN_PASSWORD:-}" ]; then
+  ADMIN_PASSWORD=$(head -c 30 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | cut -c1-20)
+  set_env ADMIN_PASSWORD "$ADMIN_PASSWORD"
+fi
+
 printf "Waiting for Flagsmith at %s " "$API"
 for _ in $(seq 1 60); do curl -sf "$API/health/liveness/" >/dev/null && break; printf "."; sleep 3; done
 curl -sf "$API/health/liveness/" >/dev/null || { echo; echo "ERROR: Flagsmith not healthy. Check: docker compose logs flagsmith"; exit 1; }
@@ -41,10 +50,6 @@ if os.environ["MINT"] == "1":
     _, key = MasterAPIKey.objects.create_key(name="flag-janitor", organisation=org, is_admin=True)
     print("ORG_KEY=" + key)
 ' 2>/dev/null)
-
-set_env() { # set_env NAME VALUE — replace the NAME= line in .env
-  sed -i.bak "s#^$1=.*#$1=$2#" .env && rm -f .env.bak
-}
 
 ENV_KEY=$(echo "$OUT" | sed -n 's/^ENV_KEY=//p')
 [ -n "$ENV_KEY" ] || { echo "ERROR: bootstrap shell failed:"; echo "$OUT"; exit 1; }

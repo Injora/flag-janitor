@@ -1,0 +1,18 @@
+{
+  "mcpServers": {
+    "flagsmith": {
+      "type": "stdio",
+      "command": "uvx",
+      "args": [
+        "--from",
+        "git+https://github.com/Flagsmith/flagsmith.git@v2.295.2#subdirectory=mcp",
+        "flagsmith-mcp"
+      ],
+      "env": {
+        "TRANSPORT": "stdio",
+        "FLAGSMITH_API_URL": "${FLAGSMITH_API_URL}",
+        "FLAGSMITH_API_TOKEN": "${FLAGSMITH_ORG_API_KEY}"
+      }
+    }
+  }
+}
