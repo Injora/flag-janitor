@@ -1,7 +1,7 @@
 # Keep in sync with .mcp.json
 MCP_SPEC := git+https://github.com/Flagsmith/flagsmith.git@v2.295.2\#subdirectory=mcp
 
-.PHONY: up agent clean
+.PHONY: up demo agent clean
 
 ## up: start Flagsmith, bootstrap org/project/keys into .env, pre-build the MCP server
 up:
@@ -12,6 +12,10 @@ up:
 	@# First uvx build takes ~90s; Claude Code gives MCP servers 30s to start. Build it now.
 	@echo "Pre-building Flagsmith MCP server (first time ~90s)..."
 	@uvx --from "$(MCP_SPEC)" python -c "" && echo "MCP server ready"
+
+## demo: serve the demo app on :3000 (needs `make up` first)
+demo:
+	@set -a && . ./.env && set +a && node demo-app/server.js
 
 ## agent: launch Claude Code with .env loaded so .mcp.json can resolve the API key
 agent:

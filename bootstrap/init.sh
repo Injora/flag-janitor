@@ -45,6 +45,9 @@ u.set_password(os.environ["ADMIN_PASSWORD"]); u.save()
 org = Organisation.objects.get(name="flag-janitor")
 proj = Project.objects.get(name="flag-janitor-demo", organisation=org)
 env = Environment.objects.filter(project=proj, name="Development").first() or Environment.objects.create(project=proj, name="Development")
+# Store SDK metric events (POST /api/v1/events/) in Flagsmith'"'"'s own Postgres.
+from experimentation.models import WarehouseConnection
+WarehouseConnection.objects.get_or_create(environment=env, warehouse_type="postgres", defaults={"name": "Flagsmith database", "config": {"source": "flagsmith_database"}})
 print("ENV_KEY=" + env.api_key)
 if os.environ["MINT"] == "1":
     _, key = MasterAPIKey.objects.create_key(name="flag-janitor", organisation=org, is_admin=True)

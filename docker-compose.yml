@@ -45,6 +45,8 @@ x-flagsmith-env: &flagsmith-env
   ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@example.com}
   ORGANISATION_NAME: flag-janitor
   PROJECT_NAME: flag-janitor-demo
+  # Flag changes (e.g. rollout gates) take effect immediately instead of after a 60s evaluation cache.
+  FEATURE_EVALUATION_CACHE_SECONDS: 0
 
 volumes:
   pgdata:
