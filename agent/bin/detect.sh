@@ -10,11 +10,12 @@
 #   decided  — one value serves 100% of traffic and the flag is older than FLAG_STALE_AFTER_DAYS
 #   orphaned — referenced nowhere under FLAG_SCAN_PATHS
 #   too old  — older than FLAG_MAX_AGE_DAYS
+# Usage: detect.sh [git-ref]   — scan the working tree (default) or a ref such as origin/main.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 set -a; . ./.env; set +a
 
-python3 - <<'PY'
+SCAN_REF=${1:-} python3 - <<'PY'
 import json, os, re, subprocess, sys
 from datetime import datetime, timezone
 
@@ -33,15 +34,24 @@ project = api("api/v1/projects/")[0]["id"]
 env_id = api(f"api/v1/environments/{env['FLAGSMITH_ENVIRONMENT_KEY']}/")["id"]
 stale_tag = next(t["id"] for t in api(f"api/v1/projects/{project}/tags/")["results"] if t["type"] == "STALE")
 features = api(f"api/v1/projects/{project}/features/?environment={env_id}&page_size=999")["results"]
+# Names reach git and the CLI as arguments: refuse anything that could be read as an option.
+bad = [f["name"] for f in features if not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]*", f["name"])]
+for name in bad:
+    print(f"skipping flag with unsafe name: {name!r}", file=sys.stderr)
+features = [f for f in features if f["name"] not in bad]
 
 # 1. Code references — git grep, whole-word, tracked files only.
+ref = env.get("SCAN_REF", "")
 refs = {}
 for f in features:
-    r = subprocess.run(["git", "grep", "-n", "-w", "-F", f["name"], "--", *scan_paths], capture_output=True, text=True)
-    refs[f["name"]] = [l.split(":")[:2] for l in r.stdout.splitlines()]
+    r = subprocess.run(["git", "grep", "-n", "-w", "-F", "-e", f["name"], *([ref] if ref else []), "--", *scan_paths], capture_output=True, text=True)
+    refs[f["name"]] = [l.removeprefix(ref + ":").split(":")[:2] for l in r.stdout.splitlines()]
 origin = subprocess.run(["git", "remote", "get-url", "origin"], capture_output=True, text=True).stdout.strip()
-repo_url = re.sub(r"^git@([^:]+):", r"https://\1/", origin).removesuffix(".git") or "https://github.com/local/repo"
-revision = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+from urllib.parse import urlsplit
+u = urlsplit(re.sub(r"^git@([^:]+):", r"https://\1/", origin))
+# Rebuild without user:token@ or query, so credentials in the remote URL never reach Flagsmith.
+repo_url = f"https://{u.hostname}{u.path.removesuffix('.git')}" if u.hostname else "https://github.com/local/repo"
+revision = subprocess.run(["git", "rev-parse", ref or "HEAD"], capture_output=True, text=True).stdout.strip()
 api(f"api/v1/projects/{project}/code-references/", "POST", {
     "repository_url": repo_url, "revision": revision,
     "code_references": [{"feature_name": n, "file_path": p, "line_number": int(l)} for n, rs in refs.items() for p, l in rs],
@@ -54,7 +64,7 @@ for f in features:
     if f["lifecycle_stage"] == "permanent":
         continue
     age = (now - datetime.fromisoformat(f["created_date"].replace("Z", "+00:00"))).days
-    state = json.loads(subprocess.run(["flagsmith", "flag", "get", f["name"], "--json"], capture_output=True, text=True, check=True).stdout)
+    state = json.loads(subprocess.run(["flagsmith", "flag", "get", "--json", "--", f["name"]], capture_output=True, text=True, check=True).stdout)
     full = [v["value"] for v in state.get("variants", []) if v["weight"] == 100]
     winner = full[0] if full else (state["value"] if state["enabled"] and all(v["weight"] == 0 for v in state.get("variants", [])) else None)
     reasons = []
