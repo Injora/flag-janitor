@@ -8,3 +8,6 @@ node_modules/
 
 # Per-install CLI binding (holds this instance's environment key) — created by `flagsmith init`
 flagsmith.json
+
+# Per-user Claude Code settings
+.claude/settings.local.json
