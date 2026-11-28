@@ -1,4 +1,4 @@
-// Demo app: one page, one multivariate flag (checkout_cta), one metric event (checkout_click).
+// Demo app: one page, one metric event (checkout_click).
 // No dependencies — Node's built-in http + fetch. Run via `make demo`.
 const http = require('node:http');
 const crypto = require('node:crypto');
@@ -53,19 +53,13 @@ http.createServer(async (req, res) => {
   try {
     const uid = userId(req, res);
     if (req.method === 'POST' && req.url === '/track') {
-      const r = await track(uid, 'checkout_click', 'checkout_cta');
+      const r = await track(uid, 'checkout_click');
       res.writeHead(r.ok ? 204 : 502).end();
       return;
     }
     if (req.url !== '/') { res.writeHead(404).end(); return; }
 
-    const cta = await getFlag(uid, 'checkout_cta');
-    let button;
-    if (cta === 'urgent') {
-      button = '<button class="urgent">Only 3 left — buy now</button>';
-    } else {
-      button = '<button>Buy now</button>';
-    }
+    const button = '<button class="urgent">Only 3 left — buy now</button>';
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(page(uid, button));
   } catch (err) {
     console.error(err);
