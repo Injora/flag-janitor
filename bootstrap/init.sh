@@ -47,6 +47,10 @@ proj = Project.objects.get(name="flag-janitor-demo", organisation=org)
 env = Environment.objects.filter(project=proj, name="Development").first() or Environment.objects.create(project=proj, name="Development")
 # Store SDK metric events (POST /api/v1/events/) in Flagsmith'"'"'s own Postgres.
 from experimentation.models import WarehouseConnection
+# Flagsmith lifecycle reads a system tag of type STALE; the open-source build never creates or applies it,
+# so agent/bin/detect.sh applies it. Create it once here.
+from projects.tags.models import Tag, TagType
+Tag.objects.get_or_create(project=proj, label="Stale", type=TagType.STALE, is_system_tag=True, defaults={"color": "#FFAC33"})
 WarehouseConnection.objects.get_or_create(environment=env, warehouse_type="postgres", defaults={"name": "Flagsmith database", "config": {"source": "flagsmith_database"}})
 print("ENV_KEY=" + env.api_key)
 if os.environ["MINT"] == "1":
