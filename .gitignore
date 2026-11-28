@@ -5,3 +5,6 @@
 
 node_modules/
 .DS_Store
+
+# Per-install CLI binding (holds this instance's environment key) — created by `flagsmith init`
+flagsmith.json
