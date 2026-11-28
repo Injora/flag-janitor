@@ -7,6 +7,9 @@ MCP_SPEC := git+https://github.com/Flagsmith/flagsmith.git@v2.295.2\#subdirector
 up:
 	@command -v docker >/dev/null || { echo "Install Docker: https://docs.docker.com/get-docker/"; exit 1; }
 	@command -v uvx >/dev/null || { echo "Install uv: https://docs.astral.sh/uv/getting-started/installation/"; exit 1; }
+	@command -v node >/dev/null || { echo "Install Node.js 22+: https://nodejs.org"; exit 1; }
+	@command -v python3 >/dev/null || { echo "Install Python 3.11+"; exit 1; }
+	@command -v flagsmith >/dev/null || { echo "Install the Flagsmith CLI: npm install -g @flagsmith/cli"; exit 1; }
 	docker compose up -d
 	./bootstrap/init.sh
 	@# First uvx build takes ~90s; Claude Code gives MCP servers 30s to start. Build it now.

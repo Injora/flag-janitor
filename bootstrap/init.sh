@@ -71,4 +71,14 @@ else
   echo "Existing organisation API key still valid"
 fi
 
+# Seed the demo's flag "already in flight": checkout_cta, variant "urgent" at 50%. Only on first creation.
+set -a; . ./.env; set +a
+if ! flagsmith flag get --json -- checkout_cta >/dev/null 2>&1; then
+  flagsmith feature create checkout_cta --value control --description "Checkout button copy test" --yes >/dev/null
+  flagsmith feature variant add checkout_cta --value urgent --weight 0 --yes >/dev/null
+  VID=$(flagsmith feature variant list checkout_cta --json | python3 -c 'import json,sys;print(json.load(sys.stdin)[0]["id"])')
+  flagsmith flag update checkout_cta --enable --weight "$VID=50" --yes >/dev/null
+  echo "Seeded demo flag checkout_cta (urgent at 50%)"
+fi
+
 echo "Dashboard: $API  (login: $ADMIN_EMAIL / password from .env)"
