@@ -97,6 +97,7 @@ docker compose -f docker-compose.yml up
   - No org API key is created. `init.sh` mints one (`MasterAPIKey`) and writes it to `.env`.
 - Extra superuser: `docker compose exec flagsmith flagsmith createsuperuser`
 - **Setting variant weights (verified Block B):** `PATCH /api/v1/environments/{key}/featurestates/{id}/` returns 200 but **silently ignores** `multivariate_feature_state_values`. What works: `PUT /api/v1/features/featurestates/{id}/` with the full object — `id, feature, environment, enabled, feature_state_value: {"type":"unicode","string_value":...}, multivariate_feature_state_values: [{id, multivariate_feature_option, percentage_allocation}]`. Block C must verify whichever MCP tool/CLI command it uses actually changes the weight (check the SDK `/api/v1/identities/` response, not the write response).
+- **`flagsmith flag get <missing>` exits 0** (prints an error). Never use its exit code as an existence check; parse `flagsmith feature list --json`.
 - `FEATURE_EVALUATION_CACHE_SECONDS` defaults to 60; our compose sets 0 so gate changes are visible immediately.
 - Metric events: `POST /api/v1/events/` (env key) requires a `postgres` warehouse connection with config `{"source":"flagsmith_database"}`; `init.sh` creates it.
 - **MCP server via uvx: first build takes ~90s, Claude Code's MCP startup timeout is 30s.** A cold machine fails the first run unless the uvx cache is pre-warmed (`make up` does this). Pinned to `@v2.295.2` to match the Flagsmith image.

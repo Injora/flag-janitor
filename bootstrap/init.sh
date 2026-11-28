@@ -73,7 +73,8 @@ fi
 
 # Seed the demo's flag "already in flight": checkout_cta, variant "urgent" at 50%. Only on first creation.
 set -a; . ./.env; set +a
-if ! flagsmith flag get --json -- checkout_cta >/dev/null 2>&1; then
+# (`flagsmith flag get` exits 0 even when the flag is missing, so check the feature list instead.)
+if ! flagsmith feature list --json | python3 -c 'import json,sys; sys.exit(0 if any(f["name"] == "checkout_cta" for f in json.load(sys.stdin)) else 1)'; then
   flagsmith feature create checkout_cta --value control --description "Checkout button copy test" --yes >/dev/null
   flagsmith feature variant add checkout_cta --value urgent --weight 0 --yes >/dev/null
   VID=$(flagsmith feature variant list checkout_cta --json | python3 -c 'import json,sys;print(json.load(sys.stdin)[0]["id"])')
