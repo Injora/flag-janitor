@@ -47,6 +47,8 @@ x-flagsmith-env: &flagsmith-env
   PROJECT_NAME: flag-janitor-demo
   # Flag changes (e.g. rollout gates) take effect immediately instead of after a 60s evaluation cache.
   FEATURE_EVALUATION_CACHE_SECONDS: 0
+  # Browsers carry cookies from every other localhost dev app; gunicorn's 8KB header limit rejects them.
+  GUNICORN_CMD_ARGS: --limit-request-field_size 65536
 
 volumes:
   pgdata:
