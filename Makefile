@@ -1,7 +1,11 @@
 # Keep in sync with .mcp.json
 MCP_SPEC := git+https://github.com/Flagsmith/flagsmith.git@v2.295.2\#subdirectory=mcp
 
-.PHONY: up demo agent clean
+.PHONY: check up demo agent clean
+
+## check: is this machine ready? prerequisites + timed MCP handshake (run first, and again after make up)
+check:
+	@./bootstrap/check.sh
 
 ## up: start Flagsmith, bootstrap org/project/keys into .env, pre-build the MCP server
 up:
