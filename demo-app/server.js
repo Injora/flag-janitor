@@ -32,13 +32,13 @@ function userId(req, res) {
   return uid;
 }
 
-const page = (uid, button, tagline) => `<!doctype html>
+const page = (uid, button) => `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>flag-janitor demo shop</title>
 <style>body{font:16px system-ui;max-width:28rem;margin:4rem auto;padding:0 1rem}
 button{font:inherit;padding:.75rem 1.5rem;border:0;border-radius:.5rem;cursor:pointer;background:#1f2937;color:#fff}
 button.urgent{background:#b91c1c}</style></head>
-<body><h1>Mechanical keyboard</h1><p>₹8,499</p>${tagline}
+<body><h1>Mechanical keyboard</h1><p>₹8,499</p><p>Hot-swappable switches</p>
 ${button}
 <p id="status" role="status"></p>
 <p><small>user ${uid}</small></p>
@@ -53,11 +53,8 @@ http.createServer(async (req, res) => {
   try {
     const uid = userId(req, res);
     if (req.method === 'POST' && req.url === '/track') {
-      const [r, rTagline] = await Promise.all([
-        track(uid, 'checkout_click', 'checkout_cta'),
-        track(uid, 'checkout_click', 'dryrun_tagline'),
-      ]);
-      res.writeHead(r.ok && rTagline.ok ? 204 : 502).end();
+      const r = await track(uid, 'checkout_click', 'checkout_cta');
+      res.writeHead(r.ok ? 204 : 502).end();
       return;
     }
     if (req.url !== '/') { res.writeHead(404).end(); return; }
@@ -69,14 +66,7 @@ http.createServer(async (req, res) => {
     } else {
       button = '<button>Buy now</button>';
     }
-    const dryrunTagline = await getFlag(uid, 'dryrun_tagline');
-    let tagline;
-    if (dryrunTagline === 'tagline') {
-      tagline = '<p>Hot-swappable switches</p>';
-    } else {
-      tagline = '';
-    }
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(page(uid, button, tagline));
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(page(uid, button));
   } catch (err) {
     console.error(err);
     res.writeHead(500).end('Flagsmith unreachable — is `make up` running?');
