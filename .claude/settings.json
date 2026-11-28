@@ -1,0 +1,20 @@
+{
+  "permissions": {
+    "ask": [
+      "Bash(agent/bin/rollout.sh *)",
+      "Bash(./agent/bin/rollout.sh *)",
+      "Bash(bash agent/bin/rollout.sh *)",
+      "Bash(flagsmith flag update *)",
+      "Bash(flagsmith feature delete *)",
+      "Bash(flagsmith feature update *)"
+    ],
+    "deny": [
+      "mcp__flagsmith__update_feature_state",
+      "mcp__flagsmith__update_environment_feature_state",
+      "mcp__flagsmith__update_feature_multivariate_option",
+      "mcp__flagsmith__update_environment_feature_version_state",
+      "mcp__flagsmith__publish_environment_feature_version",
+      "mcp__flagsmith__delete_feature"
+    ]
+  }
+}
