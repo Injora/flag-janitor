@@ -9,8 +9,8 @@ set -a; . ./.env; set +a
 
 FEATURE=$1 VARIANT=$2 TARGET=$3
 STAGES=(0 10 50 100)
-SAMPLE=${ROLLOUT_VERIFY_SAMPLE:-300}     # identities evaluated to check the split
-TOLERANCE=${ROLLOUT_VERIFY_TOLERANCE:-8} # allowed gap in percentage points (0% and 100% must be exact)
+SAMPLE=${ROLLOUT_VERIFY_SAMPLE:-2000}    # identities evaluated to check the split
+TOLERANCE=${ROLLOUT_VERIFY_TOLERANCE:-3} # allowed gap in percentage points, ~2.7σ at n=2000 (0% and 100% must be exact)
 
 die() { echo "ROLLOUT FAILED: $*" >&2; exit 1; }
 
@@ -29,22 +29,22 @@ echo "Gate: $FEATURE \"$VARIANT\" $CURRENT% → $TARGET%"
 flagsmith flag update "$FEATURE" --enable --weight "$VID=$TARGET" --yes >/dev/null
 
 # Verify against evaluation, not the write response. Identifiers are fixed, so the check is deterministic.
-SERVED=$(python3 - "$FEATURE" "$VARIANT" "$SAMPLE" <<'PY'
+python3 - "$FEATURE" "$VARIANT" "$TARGET" "$SAMPLE" "$TOLERANCE" <<'PY' || die "SDK does not serve what was written (see above)"
 import json, os, sys, urllib.request
-feature, variant, n = sys.argv[1], sys.argv[2], int(sys.argv[3])
-served = 0
-for i in range(1, n + 1):
+from concurrent.futures import ThreadPoolExecutor
+feature, variant, target, n, tol = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4]), float(sys.argv[5])
+
+def serves_variant(i):
     req = urllib.request.Request(f"{os.environ['FLAGSMITH_API_URL']}/api/v1/identities/?identifier=rollout-verify-{i}",
                                  headers={"X-Environment-Key": os.environ["FLAGSMITH_ENVIRONMENT_KEY"]})
-    flags = json.load(urllib.request.urlopen(req))["flags"]
-    served += any(f["feature"]["name"] == feature and f["enabled"] and f["feature_state_value"] == variant for f in flags)
-print(served)
-PY
-) || die "could not evaluate flags via SDK API"
-OBSERVED=$((SERVED * 100 / SAMPLE))
-echo "Verified: SDK serves \"$VARIANT\" to $SERVED/$SAMPLE identities ($OBSERVED%), target $TARGET%"
+    flags = json.load(urllib.request.urlopen(req, timeout=10))["flags"]
+    return any(f["feature"]["name"] == feature and f["enabled"] and f["feature_state_value"] == variant for f in flags)
 
-GAP=$((OBSERVED > TARGET ? OBSERVED - TARGET : TARGET - OBSERVED))
-if [ "$TARGET" = 0 ] || [ "$TARGET" = 100 ]; then [ "$GAP" = 0 ] || die "expected exactly $TARGET%"
-else [ "$GAP" -le "$TOLERANCE" ] || die "observed $OBSERVED% is more than ${TOLERANCE}pts from $TARGET%"; fi
+with ThreadPoolExecutor(16) as pool:
+    served = sum(pool.map(serves_variant, range(1, n + 1)))
+observed = 100 * served / n
+print(f'Verified: SDK serves "{variant}" to {served}/{n} identities ({observed:.1f}%), target {target}%')
+exact = target in (0, 100)
+sys.exit(0 if (served == n * target // 100 if exact else abs(observed - target) <= tol) else 1)
+PY
 echo "OK"
