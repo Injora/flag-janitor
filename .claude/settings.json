@@ -6,7 +6,10 @@
       "Bash(bash agent/bin/rollout.sh *)",
       "Bash(flagsmith flag update *)",
       "Bash(flagsmith feature delete *)",
-      "Bash(flagsmith feature update *)"
+      "Bash(flagsmith feature update *)",
+      "Bash(agent/bin/retire.sh *)",
+      "Bash(./agent/bin/retire.sh *)",
+      "Bash(bash agent/bin/retire.sh *)"
     ],
     "deny": [
       "mcp__flagsmith__update_feature_state",
