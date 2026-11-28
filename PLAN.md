@@ -90,8 +90,13 @@ docker compose -f docker-compose.yml up
 ```
 
 - Dashboard and API together on **port 8000**
-- Bootstraps an admin user, organisation and project automatically
+- ~~Bootstraps an admin user, organisation and project automatically~~ **Corrected in Block A — wrong for the stock compose:**
+  - Admin/org/project are only created when `ALLOW_ADMIN_INITIATION_VIA_CLI=true` (default `false`), **and** `flagsmith bootstrap` is run explicitly — `serve` does not run it. Our `docker-compose.yml` sets the env vars; `bootstrap/init.sh` runs `flagsmith bootstrap`. Do not remove either.
+  - The admin is created **without a password** (bootstrap prints a reset link). `init.sh` sets it from `ADMIN_PASSWORD` (random if blank).
+  - Bootstrap creates **no environment**. `init.sh` creates `Development` and writes its client key to `.env`.
+  - No org API key is created. `init.sh` mints one (`MasterAPIKey`) and writes it to `.env`.
 - Extra superuser: `docker compose exec flagsmith flagsmith createsuperuser`
+- **MCP server via uvx: first build takes ~90s, Claude Code's MCP startup timeout is 30s.** A cold machine fails the first run unless the uvx cache is pre-warmed (`make up` does this). Pinned to `@v2.295.2` to match the Flagsmith image.
 
 ### Known limits — design around these
 
@@ -166,6 +171,8 @@ Deliberately minimal. One page, two button variants behind the multivariate flag
 > **Exit:** flipping variant weights in Flagsmith changes what the app serves.
 
 **Block C · 15:00–18:30 · Lifecycle phases 1–3**
+
+**Decide first (token efficiency, judged by Track 04):** Block A's single MCP flag creation cost ~235k input tokens over 7 turns, mostly ~50 tool schemas loaded every turn. Before locking the workflow, check whether the MCP server or Claude Code config can expose only the ~6 tools needed (create feature, create MV option, list, update feature state, publish version, delete). If not: CLI for routine ops, MCP only where it's genuinely better. The token count in the form must come from a deliberately optimized run.
 
 Write `agent/SKILL.md`, `create.md`, `rollout.md`. The agent:
 

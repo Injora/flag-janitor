@@ -1,0 +1,23 @@
+# Keep in sync with .mcp.json
+MCP_SPEC := git+https://github.com/Flagsmith/flagsmith.git@v2.295.2\#subdirectory=mcp
+
+.PHONY: up agent clean
+
+## up: start Flagsmith, bootstrap org/project/keys into .env, pre-build the MCP server
+up:
+	@command -v docker >/dev/null || { echo "Install Docker: https://docs.docker.com/get-docker/"; exit 1; }
+	@command -v uvx >/dev/null || { echo "Install uv: https://docs.astral.sh/uv/getting-started/installation/"; exit 1; }
+	docker compose up -d
+	./bootstrap/init.sh
+	@# First uvx build takes ~90s; Claude Code gives MCP servers 30s to start. Build it now.
+	@echo "Pre-building Flagsmith MCP server (first time ~90s)..."
+	@uvx --from "$(MCP_SPEC)" python -c "" && echo "MCP server ready"
+
+## agent: launch Claude Code with .env loaded so .mcp.json can resolve the API key
+agent:
+	@set -a && . ./.env && set +a && claude
+
+## clean: stop everything and DELETE the Flagsmith database volume
+clean:
+	docker compose down -v
+	rm -f flagsmith.json
