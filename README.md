@@ -41,7 +41,7 @@ Dashboard: http://localhost:8000 — log in as `admin@example.com` with `ADMIN_P
 | Phase | What the agent does | Human in the loop |
 |---|---|---|
 | 1. Create | Turns a plain-English request into a multivariate flag with named variants, all at 0% | — (changes nothing for users) |
-| 2. Implement | Puts the code behind the flag as an explicit `if/else`, wires the metric event, commits | — |
+| 2. Implement | Puts the code behind the flag as an explicit `if/else`, wires the metric event, commits and **pushes to `main`**: the code ships dark before any gate opens | — |
 | 3. Roll out | 10% → 50% → 100%, **verifying each step against what the SDK actually serves** | **Approves every gate**, twice: in chat, and at Claude Code's permission prompt |
 | 4. Detect | Finds stale flags using Flagsmith's own lifecycle state, plus a repo scan for orphans | — |
 | 5. Clean up | **Opens a PR that deletes the flag check and the losing branch**, keeping the winner. Deletes the flag from Flagsmith only after that PR merges | Reviews and merges the PR; approves the deletion |

@@ -19,7 +19,7 @@ For each stage:
 
 ## If the script fails
 
-It exits non-zero when the stage is invalid, a stage is skipped, or **the SDK does not serve what was written** (a write can return 200 and change nothing). Stop, show the output verbatim, and offer rollback: `agent/bin/rollout.sh <flag> <variant> 0` — which also needs approval.
+It exits non-zero when the flag is not yet in the code on `origin/main` (phase 2 wasn't pushed), the stage is invalid, a stage is skipped, or **the SDK does not serve what was written** (a write can return 200 and change nothing). Stop, show the output verbatim, and offer rollback: `agent/bin/rollout.sh <flag> <variant> 0` — which also needs approval.
 
 ## Done
 

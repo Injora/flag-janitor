@@ -25,6 +25,15 @@ TI=$(idx "$TARGET"); CI=$(idx "$CURRENT")
 [ "$TI" -ge 0 ] || die "target $TARGET% is not a stage (${STAGES[*]})"
 [ "$TARGET" = 0 ] || [ "$TI" -le $((CI + 1)) ] || die "cannot jump $CURRENT% → $TARGET%; next stage is ${STAGES[$((CI + 1))]}%"
 
+# Code behind a flag ships before rollout: serving the variant only means something once origin has the
+# branch that reads it. Checked against origin, not the local checkout. Rollback (0) is always allowed.
+BASE=${FLAG_DEPLOY_BRANCH:-main}
+if [ "$TARGET" != 0 ]; then
+  git fetch -q origin "$BASE" || die "cannot fetch origin/$BASE"
+  git grep -q -w -F -e "$FEATURE" "origin/$BASE" -- $FLAG_SCAN_PATHS \
+    || die "$FEATURE is not in the code on origin/$BASE — push the flag-adding commit (phase 2) before any gate"
+fi
+
 echo "Gate: $FEATURE \"$VARIANT\" $CURRENT% → $TARGET%"
 flagsmith flag update "$FEATURE" --enable --weight "$VID=$TARGET" --yes >/dev/null
 

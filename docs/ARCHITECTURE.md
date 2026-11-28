@@ -35,9 +35,9 @@ The agent itself is stateless: every run re-reads Flagsmith and the repo.
 
 | Script | Does | Refuses / fails when |
 |---|---|---|
-| `rollout.sh <flag> <variant> <pct>` | sets weight via CLI, then evaluates 2000 identities via the SDK | stage not in 0/10/50/100, a stage skipped, served split ≠ target |
+| `rollout.sh <flag> <variant> <pct>` | sets weight via CLI, then evaluates 2000 identities via the SDK | flag not in the code on `origin/FLAG_DEPLOY_BRANCH` (any gate above 0%), stage not in 0/10/50/100, a stage skipped, served split ≠ target |
 | `detect.sh [ref]` | uploads code references, applies STALE tag, prints Flagsmith's lifecycle | unsafe flag name, bad git ref, git error (never reads an error as "no references") |
-| `open-cleanup-pr.sh <flag> <winner>` | commits the staged edit to `cleanup/<flag>`, opens the PR | not `stale` in Flagsmith, kept value ≠ value at 100%, references remain, `FLAG_VERIFY_CMD` fails, diff doesn't delete code |
+| `open-cleanup-pr.sh <flag> <winner>` | commits the staged edit to `cleanup/<flag>`, opens the PR | HEAD ≠ `origin/FLAG_DEPLOY_BRANCH` (unpushed or behind), flag not in the code there, not `stale` in Flagsmith, kept value ≠ value at 100%, references remain, `FLAG_VERIFY_CMD` fails, diff against `origin/FLAG_DEPLOY_BRANCH` doesn't delete code |
 | `retire.sh <flag> <pr>` | deletes the flag | PR not `cleanup/<flag>`, not merged into `FLAG_DEPLOY_BRANCH`, lifecycle on that branch ≠ `to_remove` |
 
 ## Human gates (three layers)

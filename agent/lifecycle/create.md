@@ -20,4 +20,6 @@ In the code that owns the behaviour (the demo is `demo-app/server.js`):
 - Branch with an explicit `if (x === '<variant>') { new } else { current }`. **Leave the current behaviour untouched in the `else`** — cleanup later deletes whichever branch loses, so keep both branches self-contained.
 - Wire the success metric: `track(uid, '<event>', '<flag>')` on the action that measures it (reuse an existing event route if one fits).
 
-Make all edits to a file in one Edit/Write. `make demo` runs with `node --watch`, so the app on :3000 reloads itself — never start another server. Verify in one call that it still serves control (`curl -s localhost:3000/`), because the flag is at 0%. Then one call: `git add -A && git commit -m "Add <flag> behind flag (0% rollout)"`.
+Make all edits to a file in one Edit/Write. `make demo` runs with `node --watch`, so the app on :3000 reloads itself — never start another server. Verify in one call that it still serves control (`curl -s localhost:3000/`), because the flag is at 0%. Then one call: `git add -A && git commit -m "Add <flag> behind flag (0% rollout)" && git push origin HEAD:main`.
+
+**The flag-adding commit ships to `main` before any gate.** That is what a flag is for: the code goes out dark, and the gates turn it on. `rollout.sh` refuses every gate above 0% until `origin/main` reads the flag, and the cleanup PR is diffed against `origin/main`. If the commit stays local, the PR would also carry the commit that added the flag, and its diff would show an addition rather than a cleanup.

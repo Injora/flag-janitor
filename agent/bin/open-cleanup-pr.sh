@@ -26,19 +26,27 @@ print(w[0] if w else (d["value"] if d["enabled"] and all(x["weight"] == 0 for x 
 if [ -n "$FULL" ]; then [ "$FULL" = "$WINNER" ] || die "Flagsmith serves '$FULL' to 100%, but you kept '$WINNER'"
 else [ "$PICKED" = --human-picked ] || die "no value serves 100%; the human must pick the winner (then pass --human-picked)"; fi
 
-# Check exactly what will be committed: stage the scan paths, refuse anything else staged.
+# The PR's diff is against origin/$BASE, so check against that — not local state. The cleanup must sit
+# directly on what origin/$BASE has, and the flag must be there: otherwise the PR carries unpushed commits
+# (e.g. the one that added the flag) and GitHub shows something other than a cleanup.
+BASE=${FLAG_DEPLOY_BRANCH:-main}
+git fetch -q origin "$BASE"
+[ "$(git rev-parse HEAD)" = "$(git rev-parse "origin/$BASE")" ] || die "HEAD is not origin/$BASE ($(git rev-list --count "origin/$BASE..HEAD") unpushed, $(git rev-list --count "HEAD..origin/$BASE") behind) — the PR would not be just this cleanup"
+git grep -q -w -F -e "$FLAG" "origin/$BASE" -- $FLAG_SCAN_PATHS || die "$FLAG is not in the code on origin/$BASE — the flag-adding commit never landed there (push phase 2 first)"
+
+# Check exactly what will be committed: stage the scan paths, refuse anything else that differs from origin/$BASE.
 git add -A -- $FLAG_SCAN_PATHS
-OUTSIDE=$(git diff --cached --name-only -- . $(printf ":(exclude)%s " $FLAG_SCAN_PATHS))
+OUTSIDE=$(git diff --cached --name-only "origin/$BASE" -- . $(printf ":(exclude)%s " $FLAG_SCAN_PATHS))
 [ -z "$OUTSIDE" ] || die "staged changes outside $FLAG_SCAN_PATHS: $OUTSIDE"
 # The edit must remove every reference, still parse, and delete more than it adds.
 LEFT=$(git grep --cached -n -w -F -e "$FLAG" -- $FLAG_SCAN_PATHS || true)
 [ -z "$LEFT" ] || die "references to $FLAG remain:"$'\n'"$LEFT"
 eval "${FLAG_VERIFY_CMD:-node --check demo-app/server.js}" || die "verify command failed: ${FLAG_VERIFY_CMD:-node --check demo-app/server.js}"
-read -r ADDED DELETED < <(git diff --cached --numstat -- $FLAG_SCAN_PATHS | awk '{a+=$1; d+=$2} END {print a+0, d+0}')
+read -r ADDED DELETED < <(git diff --cached --numstat "origin/$BASE" -- $FLAG_SCAN_PATHS | awk '{a+=$1; d+=$2} END {print a+0, d+0}')
 [ "$DELETED" -gt 0 ] || die "no changes under $FLAG_SCAN_PATHS"
-[ "$DELETED" -gt "$ADDED" ] || die "diff adds $ADDED lines and deletes $DELETED — a flag cleanup should delete code"
+[ "$DELETED" -gt "$ADDED" ] || die "diff against origin/$BASE adds $ADDED lines and deletes $DELETED — a flag cleanup should delete code"
 
-BASE=$(git rev-parse --abbrev-ref HEAD)
+ORIG=$(git rev-parse --abbrev-ref HEAD)
 BRANCH="cleanup/$FLAG"
 git switch -c "$BRANCH"
 git commit -q -m "Remove stale flag $FLAG, keep '$WINNER'"
@@ -68,4 +76,4 @@ It refuses unless this PR is merged and the merged branch has no references left
 _Opened by the flag-janitor agent._
 EOF
 )"
-git switch -q "$BASE"
+git switch -q "$ORIG"
