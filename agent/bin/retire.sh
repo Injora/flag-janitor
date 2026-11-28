@@ -15,8 +15,13 @@ set -a; . ./.env; set +a
 FLAG=$1 PR=$2
 die() { echo "RETIRE REFUSED: $*" >&2; exit 1; }
 [[ "$FLAG" =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]*$ ]] || die "unsafe flag name: $FLAG"
+[[ "$PR" =~ ^[0-9]+$ ]] || die "PR must be a number in this repo"
+BASE=${FLAG_DEPLOY_BRANCH:-main}
 
-read -r STATE BASE < <(gh pr view "$PR" --json state,baseRefName --jq '.state + " " + .baseRefName') || die "cannot read PR #$PR"
+# The PR must be this flag's cleanup PR, merged into the branch that ships.
+read -r STATE HEAD PRBASE < <(gh pr view "$PR" --json state,headRefName,baseRefName --jq '.state + " " + .headRefName + " " + .baseRefName') || die "cannot read PR #$PR"
+[ "$HEAD" = "cleanup/$FLAG" ] || die "PR #$PR is $HEAD, not the cleanup PR for $FLAG"
+[ "$PRBASE" = "$BASE" ] || die "PR #$PR targets $PRBASE, not the deploy branch $BASE"
 [ "$STATE" = MERGED ] || die "PR #$PR is $STATE, not MERGED. The flag stays in Flagsmith until the code without it ships."
 
 git fetch -q origin "$BASE"

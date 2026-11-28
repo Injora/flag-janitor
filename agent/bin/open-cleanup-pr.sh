@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# open-cleanup-pr.sh <flag> <winner>
+# open-cleanup-pr.sh <flag> <winner> [--human-picked]
 # Run AFTER the agent has edited the code to remove the flag (keeping <winner>'s branch).
 # Verifies the edit instead of trusting it, then opens the PR. Does NOT touch the flag in Flagsmith:
 # the flag must keep serving <winner> until this PR is merged and deployed — see retire.sh.
@@ -7,7 +7,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 set -a; . ./.env; set +a
 
-FLAG=$1 WINNER=$2
+FLAG=$1 WINNER=$2 PICKED=${3:-}
 die() { echo "CLEANUP REFUSED: $*" >&2; exit 1; }
 [[ "$FLAG" =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]*$ ]] || die "unsafe flag name: $FLAG"
 
@@ -17,21 +17,30 @@ PROJECT=$(flagsmith api api/v1/projects/ --jq '.[0].id')
 ENV_ID=$(flagsmith api "api/v1/environments/$FLAGSMITH_ENVIRONMENT_KEY/" --jq .id)
 STAGE=$(flagsmith api "api/v1/projects/$PROJECT/features/?environment=$ENV_ID&page_size=999" --jq ".results[] | select(.name == \"$FLAG\") | .lifecycle_stage")
 [ "$STAGE" = stale ] || die "Flagsmith lifecycle for $FLAG is '$STAGE', not 'stale' — run agent/bin/detect.sh first"
-FULL=$(echo "$STATE" | python3 -c 'import json,sys;d=json.load(sys.stdin);print(next((v["value"] for v in d["variants"] if v["weight"]==100), ""))')
-[ -z "$FULL" ] || [ "$FULL" = "$WINNER" ] || die "Flagsmith serves '$FULL' to 100%, but you kept '$WINNER'"
+# Same winner rule as detect.sh: a variant at 100%, or the control value when enabled with every variant at 0%.
+FULL=$(echo "$STATE" | python3 -c '
+import json, sys
+d = json.load(sys.stdin); v = d.get("variants", [])
+w = [x["value"] for x in v if x["weight"] == 100]
+print(w[0] if w else (d["value"] if d["enabled"] and all(x["weight"] == 0 for x in v) else ""))')
+if [ -n "$FULL" ]; then [ "$FULL" = "$WINNER" ] || die "Flagsmith serves '$FULL' to 100%, but you kept '$WINNER'"
+else [ "$PICKED" = --human-picked ] || die "no value serves 100%; the human must pick the winner (then pass --human-picked)"; fi
 
+# Check exactly what will be committed: stage the scan paths, refuse anything else staged.
+git add -A -- $FLAG_SCAN_PATHS
+OUTSIDE=$(git diff --cached --name-only -- . $(printf ":(exclude)%s " $FLAG_SCAN_PATHS))
+[ -z "$OUTSIDE" ] || die "staged changes outside $FLAG_SCAN_PATHS: $OUTSIDE"
 # The edit must remove every reference, still parse, and delete more than it adds.
-LEFT=$(git grep -n -w -F -e "$FLAG" -- $FLAG_SCAN_PATHS || true)
+LEFT=$(git grep --cached -n -w -F -e "$FLAG" -- $FLAG_SCAN_PATHS || true)
 [ -z "$LEFT" ] || die "references to $FLAG remain:"$'\n'"$LEFT"
 eval "${FLAG_VERIFY_CMD:-node --check demo-app/server.js}" || die "verify command failed: ${FLAG_VERIFY_CMD:-node --check demo-app/server.js}"
-read -r ADDED DELETED < <(git diff --numstat -- $FLAG_SCAN_PATHS | awk '{a+=$1; d+=$2} END {print a+0, d+0}')
+read -r ADDED DELETED < <(git diff --cached --numstat -- $FLAG_SCAN_PATHS | awk '{a+=$1; d+=$2} END {print a+0, d+0}')
 [ "$DELETED" -gt 0 ] || die "no changes under $FLAG_SCAN_PATHS"
 [ "$DELETED" -gt "$ADDED" ] || die "diff adds $ADDED lines and deletes $DELETED — a flag cleanup should delete code"
 
 BASE=$(git rev-parse --abbrev-ref HEAD)
 BRANCH="cleanup/$FLAG"
 git switch -c "$BRANCH"
-git add -- $FLAG_SCAN_PATHS
 git commit -q -m "Remove stale flag $FLAG, keep '$WINNER'"
 git push -q -u origin "$BRANCH"
 

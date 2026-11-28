@@ -42,16 +42,22 @@ features = [f for f in features if f["name"] not in bad]
 
 # 1. Code references — git grep, whole-word, tracked files only.
 ref = env.get("SCAN_REF", "")
+if ref:  # fail closed: a bad ref must not read as "no references" (retire.sh would then delete a live flag)
+    if ref.startswith("-"):
+        sys.exit(f"invalid ref: {ref}")
+    subprocess.run(["git", "rev-parse", "--verify", "--quiet", ref + "^{commit}"], check=True, capture_output=True)
 refs = {}
 for f in features:
     r = subprocess.run(["git", "grep", "-n", "-w", "-F", "-e", f["name"], *([ref] if ref else []), "--", *scan_paths], capture_output=True, text=True)
+    if r.returncode not in (0, 1):  # 1 = no match; anything else is an error
+        sys.exit(f"git grep failed: {r.stderr.strip()}")
     refs[f["name"]] = [l.removeprefix(ref + ":").split(":")[:2] for l in r.stdout.splitlines()]
 origin = subprocess.run(["git", "remote", "get-url", "origin"], capture_output=True, text=True).stdout.strip()
 from urllib.parse import urlsplit
 u = urlsplit(re.sub(r"^git@([^:]+):", r"https://\1/", origin))
 # Rebuild without user:token@ or query, so credentials in the remote URL never reach Flagsmith.
 repo_url = f"https://{u.hostname}{u.path.removesuffix('.git')}" if u.hostname else "https://github.com/local/repo"
-revision = subprocess.run(["git", "rev-parse", ref or "HEAD"], capture_output=True, text=True).stdout.strip()
+revision = subprocess.run(["git", "rev-parse", ref or "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
 api(f"api/v1/projects/{project}/code-references/", "POST", {
     "repository_url": repo_url, "revision": revision,
     "code_references": [{"feature_name": n, "file_path": p, "line_number": int(l)} for n, rs in refs.items() for p, l in rs],
