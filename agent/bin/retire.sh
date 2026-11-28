@@ -29,6 +29,7 @@ agent/bin/detect.sh "origin/$BASE" >/dev/null   # rescan the merged code and upl
 PROJECT=$(flagsmith api api/v1/projects/ --jq '.[0].id')
 ENV_ID=$(flagsmith api "api/v1/environments/$FLAGSMITH_ENVIRONMENT_KEY/" --jq .id)
 STAGE=$(flagsmith api "api/v1/projects/$PROJECT/features/?environment=$ENV_ID&page_size=999" --jq ".results[] | select(.name == \"$FLAG\") | .lifecycle_stage")
+[ -n "$STAGE" ] || die "$FLAG not found in Flagsmith (already retired?)"
 [ "$STAGE" = to_remove ] || die "Flagsmith lifecycle for $FLAG on origin/$BASE is '$STAGE', not 'to_remove' — references remain"
 
 flagsmith feature delete --yes -- "$FLAG"
