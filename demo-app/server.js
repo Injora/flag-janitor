@@ -38,7 +38,7 @@ const page = (uid, button) => `<!doctype html>
 <style>body{font:16px system-ui;max-width:28rem;margin:4rem auto;padding:0 1rem}
 button{font:inherit;padding:.75rem 1.5rem;border:0;border-radius:.5rem;cursor:pointer;background:#1f2937;color:#fff}
 button.urgent{background:#b91c1c}</style></head>
-<body><h1>Mechanical keyboard</h1><p>₹8,499</p><p>Hot-swappable switches</p>
+<body><h1>Mechanical keyboard</h1><p>₹8,499</p>
 ${button}
 <p id="status" role="status"></p>
 <p><small>user ${uid}</small></p>
