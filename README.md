@@ -4,7 +4,11 @@
 
 A starter template for teams that want feature flags without flag debt: one command runs Flagsmith locally, and a Claude Code agent takes each flag through its whole life — create, implement, staged rollout with human approval, stale detection, and a cleanup PR that **deletes the flag and the losing code**.
 
-**Live example of its output:** [PR #1 — Remove stale flag `checkout_cta`, keep `urgent`](https://github.com/Injora/flag-janitor/pull/1) (+3 −9, opened by the agent).
+**Demo video (under 3 min):** https://youtu.be/wz-XiMnqPUU
+
+**Live examples of its output:**
+- [PR #5 — Remove stale flag `free_delivery_banner`](https://github.com/Injora/flag-janitor/pull/5): the full lifecycle from the video. Requested, rolled out through three approved gates, cleaned up (+2 −12), merged, then the flag deleted from Flagsmith.
+- [PR #1 — Remove stale flag `checkout_cta`, keep `urgent`](https://github.com/Injora/flag-janitor/pull/1) (+3 −9), left open to show the state before merge: the flag stays in Flagsmith until then.
 
 ## Quickstart
 
@@ -79,6 +83,14 @@ All in `.env` (created from `.env.example` by `make up`; every variable is comme
 Stale rules: **decided** (one value serves 100%, flag older than `FLAG_STALE_AFTER_DAYS`), **orphaned** (no references under `FLAG_SCAN_PATHS`), **too old** (`FLAG_MAX_AGE_DAYS`). The "days at 100%" variant of the first rule isn't measurable on the open-source build (its audit API errors with an organisation API key), so the threshold applies to flag age.
 
 The instance binds to `127.0.0.1` only. Flagsmith's `DJANGO_SECRET_KEY` defaults in `docker-compose.yml` are upstream's and are only acceptable because of that — change them before exposing the instance to any network.
+
+## Token cost
+
+The demo run (one Claude Code session, Opus 5.5, from feature request to flag deleted) used **1,111,948 tokens**: 1,105,780 input + 6,168 output over 22 model calls. 97% of the input (1,072,336) was prompt-cache reads, which bill at a tenth of the normal input price, so the price-weighted input is roughly 150–175k tokens.
+
+Cost scales with **turns**, because every model call re-sends Claude Code's base context and the conversation so far. The design keeps turns low: MCP only for flag creation (Claude Code defers MCP tool schemas, so the 54 Flagsmith tools add ~1k tokens per turn), one script call per rollout gate, and phase docs inlined into the skill so no turn is spent reading them. For comparison, creating a single flag through MCP alone, before these choices, took 235k tokens.
+
+To cut it further, run each phase in a fresh `make agent` session (create, then each gate, then cleanup). Nothing carries over between phases except Flagsmith and the repo, so the conversation history stops accumulating.
 
 ## Extending it
 
