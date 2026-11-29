@@ -54,10 +54,7 @@ http.createServer(async (req, res) => {
   try {
     const uid = userId(req, res);
     if (req.method === 'POST' && req.url === '/track') {
-      const [r] = await Promise.all([
-        track(uid, 'checkout_click', 'checkout_cta'),
-        track(uid, 'checkout_click', 'free_delivery_banner'),
-      ]);
+      const r = await track(uid, 'checkout_click', 'checkout_cta');
       res.writeHead(r.ok ? 204 : 502).end();
       return;
     }
@@ -70,14 +67,7 @@ http.createServer(async (req, res) => {
     } else {
       button = '<button>Buy now</button>';
     }
-
-    const delivery = await getFlag(uid, 'free_delivery_banner');
-    let banner;
-    if (delivery === 'free-delivery-tomorrow') {
-      banner = '<p class="banner">Free delivery by tomorrow</p>';
-    } else {
-      banner = '';
-    }
+    const banner = '<p class="banner">Free delivery by tomorrow</p>';
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(page(uid, button, banner));
   } catch (err) {
     console.error(err);
